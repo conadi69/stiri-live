@@ -152,7 +152,9 @@ function render(i){
     }
   } else if (p.kind === "link"){
     v.innerHTML = `<div class="empty"><div style="font-size:15px;color:var(--ink)">${esc(c.name)} nu poate fi redat aici.<br>Live-ul pornește pe site-ul oficial.</div>
-      <div><a class="btn golive" href="${esc(p.url)}" target="_blank" rel="noopener">▶ Deschide ${esc(c.name)} live</a></div></div>`;
+      <div class="row" style="justify-content:center"><a class="btn golive" href="intent://#Intent;package=ro.rcsrds.digionline;S.browser_fallback_url=${encodeURIComponent(p.url)};end">📱 Aplicația Digi Online</a>
+      <a class="btn golive" style="background:#2a313a;border-color:#2a313a" href="${esc(p.url)}" target="_blank" rel="noopener">▶ Site-ul ${esc(c.name)}</a></div>
+      <div style="font-size:12px">În aplicație poți porni „imagine în imagine”, ca Digi 24 să plutească peste casete.</div></div>`;
   } else if (p.kind === "page"){
     const f = document.createElement("iframe"); f.src = p.url; f.allow = "autoplay; fullscreen; encrypted-media"; f.className = "pg";
     v.appendChild(f);

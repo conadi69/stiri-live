@@ -14,11 +14,12 @@ header{display:flex;align-items:center;gap:12px;padding:6px 12px;border-bottom:1
 header h1{font-size:15px;margin:0;font-weight:600}
 header .sp{flex:1}
 header small{color:var(--dim)}
-.grid{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1.9fr) minmax(0,1fr);gap:4px;padding:4px}
-#t0{grid-area:1/1}#t3{grid-area:1/2}#t1{grid-area:2/1}#t2{grid-area:2/2}
+.grid{flex:1;display:grid;grid-template-columns:1fr 1fr 1fr;grid-template-rows:minmax(0,1.9fr) minmax(0,1fr);gap:4px;padding:4px}
+#t0{grid-area:1/1/2/4}#t1{grid-area:2/1}#t2{grid-area:2/2}#t3{grid-area:2/3}
 body.one .tile.big{grid-area:1/1/-1/-1}
 .view .pg{position:absolute;top:0;left:0;border:0;transform-origin:0 0;background:#fff}
 .zm{min-width:34px}
+a.btn.golive{display:inline-block;font-size:18px;padding:16px 26px;background:#1f6feb;border-color:#1f6feb;color:#fff;border-radius:10px}
 .tile{position:relative;background:#000;border:2px solid var(--line);border-radius:6px;overflow:hidden;display:flex;flex-direction:column}
 .tile.audio{border-color:var(--on)}
 .bar{display:flex;align-items:center;gap:6px;padding:4px 6px;background:var(--panel)}
@@ -40,7 +41,7 @@ button:focus-visible,a.btn:focus-visible{outline:2px solid #6aa8ff;outline-offse
 body.one .grid{grid-template-columns:1fr;grid-template-rows:1fr}
 body.one .tile:not(.big){display:none}
 @media(pointer:coarse){button,a.btn{padding:9px 12px;font-size:14px;min-height:40px}.bar{padding:5px 6px}header small{display:none}.bar .ed,.bar a.btn{font-size:13px}}
-@media(max-width:560px){.grid{grid-template-columns:1fr;grid-template-rows:none;grid-auto-rows:minmax(240px,auto)}.tile{grid-area:auto!important;min-height:240px}#t0,#t3{min-height:420px}html,body{height:auto}.bar a.btn{display:none}}
+@media(max-width:560px){.grid{grid-template-columns:1fr;grid-template-rows:none;grid-auto-rows:minmax(240px,auto)}.tile{grid-area:auto!important;min-height:240px}#t0{min-height:420px}html,body{height:auto}.bar a.btn{display:none}}
 </style>
 </head>
 <body>
@@ -61,9 +62,9 @@ const DEFAULTS = [
   {name:"Antena 3 CNN",   src:"https://www.antena3.ro/live", site:"https://www.antena3.ro/live"},
   {name:"Realitatea Plus",src:"UCxNXnik80Rei9pc4gi7f_SQ", site:"https://www.realitatea.net/live"},
   {name:"România TV",     src:"UC5Bb0itu0pB46xykW32ck0g", site:"https://www.youtube.com/@RomaniaTVOFICIAL/live"},
-  {name:"Digi 24",        src:"https://www.digi24.ro/live/digi24", site:"https://www.digi24.ro/live/digi24"}
+  {name:"Digi 24",        src:"link:https://www.digi24.ro/live/digi24", site:"https://www.digi24.ro/live/digi24"}
 ];
-const KEY = "stiri4-v5";
+const KEY = "stiri4-v6";
 let chans;
 try { chans = JSON.parse(localStorage.getItem(KEY)) || null } catch(e) { chans = null }
 if (!Array.isArray(chans) || chans.length !== 4) chans = DEFAULTS.map(c => ({...c}));
@@ -76,6 +77,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">"
 function parse(src){
   src = (src||"").trim();
   if (!src) return {kind:"none"};
+  if (/^link:/i.test(src)) return {kind:"link", url:src.slice(5).trim()};
   if (/^UC[\w-]{22}$/.test(src)) return {kind:"ytc", id:src};
   let m = src.match(/youtube\.com\/channel\/(UC[\w-]{22})/);
   if (m) return {kind:"ytc", id:m[1]};
@@ -148,6 +150,9 @@ function render(i){
         v.insertAdjacentHTML("beforeend", `<div class="empty">Fluxul nu pornește acum. Încearcă butonul Site oficial.</div>`);
       });
     }
+  } else if (p.kind === "link"){
+    v.innerHTML = `<div class="empty"><div style="font-size:15px;color:var(--ink)">${esc(c.name)} nu poate fi redat aici.<br>Live-ul pornește pe site-ul oficial.</div>
+      <div><a class="btn golive" href="${esc(p.url)}" target="_blank" rel="noopener">▶ Deschide ${esc(c.name)} live</a></div></div>`;
   } else if (p.kind === "page"){
     const f = document.createElement("iframe"); f.src = p.url; f.allow = "autoplay; fullscreen"; f.className = "pg";
     v.appendChild(f); applyZoom(i);

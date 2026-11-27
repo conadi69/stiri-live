@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Știri live – 4 posturi</title>
+<style>
+:root{--bg:#0b0d10;--panel:#14171c;--line:#252a31;--ink:#e9edf1;--dim:#8b95a1;--on:#e2312d}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,Segoe UI,Roboto,sans-serif;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:12px;padding:6px 12px;border-bottom:1px solid var(--line)}
+header h1{font-size:15px;margin:0;font-weight:600}
+header .sp{flex:1}
+header small{color:var(--dim)}
+.grid{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1.9fr) minmax(0,1fr);gap:4px;padding:4px}
+#t0{grid-area:1/1}#t3{grid-area:1/2}#t1{grid-area:2/1}#t2{grid-area:2/2}
+body.one .tile.big{grid-area:1/1/-1/-1}
+.view .pg{position:absolute;top:0;left:0;border:0;transform-origin:0 0;background:#fff}
+.zm{min-width:34px}
+.tile{position:relative;background:#000;border:2px solid var(--line);border-radius:6px;overflow:hidden;display:flex;flex-direction:column}
+.tile.audio{border-color:var(--on)}
+.bar{display:flex;align-items:center;gap:6px;padding:4px 6px;background:var(--panel)}
+.bar b{flex:1;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar .n{color:var(--dim);font-size:12px}
+button,a.btn{background:#20252c;color:var(--ink);border:1px solid #2e353e;border-radius:5px;padding:4px 9px;font:inherit;font-size:12px;cursor:pointer;text-decoration:none;white-space:nowrap}
+button:hover,a.btn:hover{background:#2a313a}
+button:focus-visible,a.btn:focus-visible{outline:2px solid #6aa8ff;outline-offset:1px}
+.tile.audio .snd{background:var(--on);border-color:var(--on)}
+.view{flex:1;position:relative}
+.view iframe,.view video{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
+.empty{position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:10px;color:var(--dim);padding:16px}
+.edit{position:absolute;inset:0;background:rgba(10,12,15,.96);display:none;flex-direction:column;gap:8px;padding:14px;z-index:3;overflow:auto}
+.tile.editing .edit{display:flex}
+.edit label{font-size:12px;color:var(--dim)}
+.edit input{width:100%;padding:8px;border-radius:5px;border:1px solid #333b45;background:#0f1216;color:var(--ink);font-size:14px}
+.edit p{margin:0;color:var(--dim);font-size:12px}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+body.one .grid{grid-template-columns:1fr;grid-template-rows:1fr}
+body.one .tile:not(.big){display:none}
+@media(pointer:coarse){button,a.btn{padding:9px 12px;font-size:14px;min-height:40px}.bar{padding:5px 6px}header small{display:none}.bar .ed,.bar a.btn{font-size:13px}}
+@media(max-width:560px){.grid{grid-template-columns:1fr;grid-template-rows:none;grid-auto-rows:minmax(240px,auto)}.tile{grid-area:auto!important;min-height:240px}#t0,#t3{min-height:420px}html,body{height:auto}.bar a.btn{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Știri live</h1>
+  <small>Tastele 1–4 = sunet pe caseta respectivă · M = tot pe mut · F = ecran complet</small>
+  <span class="sp"></span>
+  <button id="muteAll">Tot pe mut</button>
+  <button id="full">Ecran complet</button>
+</header>
+<main class="grid" id="grid"></main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.13/hls.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/shaka-player/4.12.6/shaka-player.compiled.js"></script>
+<script>
+{
+const DEFAULTS = [
+  {name:"Antena 3 CNN",   src:"https://www.antena3.ro/live", site:"https://www.antena3.ro/live"},
+  {name:"Realitatea Plus",src:"UCxNXnik80Rei9pc4gi7f_SQ", site:"https://www.realitatea.net/live"},
+  {name:"România TV",     src:"UC5Bb0itu0pB46xykW32ck0g", site:"https://www.youtube.com/@RomaniaTVOFICIAL/live"},
+  {name:"Digi 24",        src:"https://www.digi24.ro/live/digi24", site:"https://www.digi24.ro/live/digi24"}
+];
+const KEY = "stiri4-v5";
+let chans;
+try { chans = JSON.parse(localStorage.getItem(KEY)) || null } catch(e) { chans = null }
+if (!Array.isArray(chans) || chans.length !== 4) chans = DEFAULTS.map(c => ({...c}));
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(chans)) } catch(e) {} };
+let audioOn = -1;
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+// Ce fel de sursă e: canal YouTube, video YouTube, flux .m3u8 sau pagină web
+function parse(src){
+  src = (src||"").trim();
+  if (!src) return {kind:"none"};
+  if (/^UC[\w-]{22}$/.test(src)) return {kind:"ytc", id:src};
+  let m = src.match(/youtube\.com\/channel\/(UC[\w-]{22})/);
+  if (m) return {kind:"ytc", id:m[1]};
+  m = src.match(/(?:youtu\.be\/|[?&]v=|\/live\/|\/embed\/)([\w-]{11})(?![\w-])/);
+  if (m) return {kind:"ytv", id:m[1]};
+  if (/^[\w-]{11}$/.test(src)) return {kind:"ytv", id:src};
+  if (/\.m3u8(\?|$)/i.test(src)) return {kind:"hls", url:src};
+  if (/\.mpd(\?|$)/i.test(src)) return {kind:"dash", url:src};
+  if (/^https?:\/\//i.test(src)) return {kind:"page", url:src};
+  return {kind:"bad"};
+}
+
+function ytUrl(p){
+  const o = location.protocol.startsWith("http") ? "&origin=" + encodeURIComponent(location.origin) : "";
+  const q = "autoplay=1&mute=1&playsinline=1&enablejsapi=1&rel=0" + o;
+  return p.kind === "ytc"
+    ? "https://www.youtube.com/embed/live_stream?channel=" + p.id + "&" + q
+    : "https://www.youtube.com/embed/" + p.id + "?" + q;
+}
+
+const grid = document.getElementById("grid");
+const hlsInst = [];
+
+function render(i){
+  const c = chans[i];
+  let t = document.getElementById("t"+i);
+  if (!t){ t = document.createElement("section"); t.className = "tile"; t.id = "t"+i; grid.appendChild(t); }
+  if (hlsInst[i]) { hlsInst[i].destroy(); hlsInst[i] = null; }
+  const p = parse(c.src);
+  t.innerHTML = `
+    <div class="bar">
+      <span class="n">${i+1}</span><b>${esc(c.name)}</b>
+      <button class="snd" title="Sunet doar pe această casetă">${audioOn===i?"🔊 Sunet":"🔇 Mut"}</button>
+      <button class="big1" title="Mărește / revino la 4 casete">⤢</button>
+      <button class="ed">Sursă</button>
+      ${c.site ? `<a class="btn" href="${esc(c.site)}" target="_blank" rel="noopener">Site oficial</a>` : ""}
+    </div>
+    <div class="view"></div>
+    <div class="edit">
+      <label>Nume post<input class="in-name" value="${esc(c.name)}"></label>
+      <label>Sursă video<input class="in-src" value="${esc(c.src)}" placeholder="link YouTube, ID canal UC…, sau link .m3u8"></label>
+      <label>Site oficial (buton)<input class="in-site" value="${esc(c.site||"")}"></label>
+      <p>Merge: un link de YouTube de la transmisiunea live (youtube.com/watch?v=… sau youtube.com/live/…), un ID de canal YouTube (începe cu UC – arată live-ul curent al canalului), un flux .m3u8 / .mpd, sau adresa unei pagini de live (se afișează toată pagina).</p>
+      <div class="row">
+        <button class="ok">Salvează</button><button class="cancel">Renunță</button><button class="reset">Revino la implicit</button>
+      </div>
+    </div>`;
+  const v = t.querySelector(".view");
+  if (p.kind === "ytc" || p.kind === "ytv"){
+    const f = document.createElement("iframe");
+    f.src = ytUrl(p);
+    f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+    f.allowFullscreen = true;
+    f.referrerPolicy = "strict-origin-when-cross-origin";
+    v.appendChild(f);
+    if (audioOn === i) f.addEventListener("load", () => setTimeout(() => yt(f, "unMute"), 1500));
+  } else if (p.kind === "hls"){
+    const vid = document.createElement("video");
+    vid.muted = audioOn !== i; vid.autoplay = true; vid.playsInline = true; vid.controls = true;
+    v.appendChild(vid);
+    if (vid.canPlayType("application/vnd.apple.mpegurl")) vid.src = p.url;
+    else if (window.Hls && Hls.isSupported()){ const h = new Hls(); h.loadSource(p.url); h.attachMedia(vid); hlsInst[i] = h; }
+  } else if (p.kind === "dash"){
+    const vid = document.createElement("video");
+    vid.muted = audioOn !== i; vid.autoplay = true; vid.playsInline = true; vid.controls = true;
+    v.appendChild(vid);
+    if (window.shaka && shaka.Player.isBrowserSupported()){
+      const pl = new shaka.Player(); hlsInst[i] = pl;
+      pl.attach(vid).then(() => pl.load(p.url)).then(() => vid.play().catch(()=>{})).catch(() => {
+        v.insertAdjacentHTML("beforeend", `<div class="empty">Fluxul nu pornește acum. Încearcă butonul Site oficial.</div>`);
+      });
+    }
+  } else if (p.kind === "page"){
+    const f = document.createElement("iframe"); f.src = p.url; f.allow = "autoplay; fullscreen"; f.className = "pg";
+    v.appendChild(f); applyZoom(i);
+    t.querySelector(".bar b").insertAdjacentHTML("afterend",
+      `<button class="zm zo" title="Micșorează pagina">−</button><button class="zm zi" title="Mărește pagina">+</button>`);
+    t.querySelector(".zo").onclick = () => { chans[i].zoom = Math.max(0.3, (chans[i].zoom||0.55) - 0.05); save(); applyZoom(i); };
+    t.querySelector(".zi").onclick = () => { chans[i].zoom = Math.min(1, (chans[i].zoom||0.55) + 0.05); save(); applyZoom(i); };
+  } else {
+    v.innerHTML = `<div class="empty"><div>Nicio sursă video setată pentru ${esc(c.name)}.</div><div><button class="ed2">Setează sursa</button></div></div>`;
+    v.querySelector(".ed2").onclick = () => t.classList.add("editing");
+  }
+  t.classList.toggle("audio", audioOn === i);
+  t.querySelector(".snd").onclick = () => setAudio(audioOn === i ? -1 : i);
+  t.querySelector(".big1").onclick = () => toggleBig(i);
+  t.querySelector(".ed").onclick = () => t.classList.add("editing");
+  t.querySelector(".cancel").onclick = () => t.classList.remove("editing");
+  t.querySelector(".reset").onclick = () => { chans[i] = {...DEFAULTS[i]}; save(); render(i); };
+  t.querySelector(".ok").onclick = () => {
+    chans[i] = { name: t.querySelector(".in-name").value.trim() || DEFAULTS[i].name,
+                 src: t.querySelector(".in-src").value.trim(),
+                 site: t.querySelector(".in-site").value.trim() };
+    save(); render(i);
+  };
+}
+
+function applyZoom(i){
+  const f = document.querySelector("#t"+i+" iframe.pg"); if (!f) return;
+  const z = chans[i].zoom || 0.55, pct = (100/z).toFixed(2) + "%";
+  f.style.width = pct; f.style.height = pct; f.style.transform = "scale(" + z + ")";
+}
+
+function yt(f, func){ try { f.contentWindow.postMessage(JSON.stringify({event:"command", func, args:[]}), "*") } catch(e) {} }
+
+function setAudio(i){
+  audioOn = i;
+  for (let k = 0; k < 4; k++){
+    const t = document.getElementById("t"+k);
+    t.classList.toggle("audio", k === i);
+    t.querySelector(".snd").textContent = k === i ? "🔊 Sunet" : "🔇 Mut";
+    const f = t.querySelector("iframe"), vid = t.querySelector("video");
+    if (f) yt(f, k === i ? "unMute" : "mute");
+    if (vid){ vid.muted = k !== i; if (k === i) vid.play().catch(()=>{}); }
+  }
+}
+
+function toggleBig(i){
+  const t = document.getElementById("t"+i);
+  const on = !t.classList.contains("big");
+  document.querySelectorAll(".tile").forEach(x => x.classList.remove("big"));
+  t.classList.toggle("big", on);
+  document.body.classList.toggle("one", on);
+}
+
+for (let i = 0; i < 4; i++) render(i);
+
+document.getElementById("muteAll").onclick = () => setAudio(-1);
+const goFull = () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(()=>{}) };
+document.getElementById("full").onclick = goFull;
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;
+  if (e.key >= "1" && e.key <= "4") setAudio(+e.key - 1);
+  else if (e.key.toLowerCase() === "m") setAudio(-1);
+  else if (e.key.toLowerCase() === "f") goFull();
+  else if (e.key === "Escape" && document.body.classList.contains("one")) toggleBig([...document.querySelectorAll(".tile")].findIndex(x => x.classList.contains("big")));
+});
+}
+</script>
+</body>
+</html>

@@ -59,12 +59,12 @@ body.one .tile:not(.big){display:none}
 <script>
 {
 const DEFAULTS = [
-  {name:"Antena 3 CNN",   src:"https://www.antena3.ro/live", site:"https://www.antena3.ro/live"},
+  {name:"Antena 3 CNN",   src:"https://www.antena3.ro/live", site:"https://www.antena3.ro/live", crop:{vw:1280,x:30,y:387,w:828,h:465}},
   {name:"Realitatea Plus",src:"UCxNXnik80Rei9pc4gi7f_SQ", site:"https://www.realitatea.net/live"},
   {name:"România TV",     src:"UC5Bb0itu0pB46xykW32ck0g", site:"https://www.youtube.com/@RomaniaTVOFICIAL/live"},
   {name:"Digi 24",        src:"link:https://www.digi24.ro/live/digi24", site:"https://www.digi24.ro/live/digi24"}
 ];
-const KEY = "stiri4-v6";
+const KEY = "stiri4-v7";
 let chans;
 try { chans = JSON.parse(localStorage.getItem(KEY)) || null } catch(e) { chans = null }
 if (!Array.isArray(chans) || chans.length !== 4) chans = DEFAULTS.map(c => ({...c}));
@@ -154,18 +154,30 @@ function render(i){
     v.innerHTML = `<div class="empty"><div style="font-size:15px;color:var(--ink)">${esc(c.name)} nu poate fi redat aici.<br>Live-ul pornește pe site-ul oficial.</div>
       <div><a class="btn golive" href="${esc(p.url)}" target="_blank" rel="noopener">▶ Deschide ${esc(c.name)} live</a></div></div>`;
   } else if (p.kind === "page"){
-    const f = document.createElement("iframe"); f.src = p.url; f.allow = "autoplay; fullscreen"; f.className = "pg";
-    v.appendChild(f); applyZoom(i);
-    t.querySelector(".bar b").insertAdjacentHTML("afterend",
-      `<button class="zm zo" title="Micșorează pagina">−</button><button class="zm zi" title="Mărește pagina">+</button>`);
-    t.querySelector(".zo").onclick = () => { chans[i].zoom = Math.max(0.3, (chans[i].zoom||0.55) - 0.05); save(); applyZoom(i); };
-    t.querySelector(".zi").onclick = () => { chans[i].zoom = Math.min(1, (chans[i].zoom||0.55) + 0.05); save(); applyZoom(i); };
+    const f = document.createElement("iframe"); f.src = p.url; f.allow = "autoplay; fullscreen; encrypted-media"; f.className = "pg";
+    v.appendChild(f);
+    const crop = c.crop || DEFAULTS[i].crop;
+    const ctl = crop
+      ? `<button class="zm mode" title="Comută între doar player și pagina întreagă">${c.full ? "Doar playerul" : "Pagina întreagă"}</button><button class="zm up" title="Mută imaginea în sus">▲</button><button class="zm dn" title="Mută imaginea în jos">▼</button>`
+      : `<button class="zm zo" title="Micșorează pagina">−</button><button class="zm zi" title="Mărește pagina">+</button>`;
+    t.querySelector(".bar b").insertAdjacentHTML("afterend", ctl);
+    const sb = t.querySelector(".snd"); sb.textContent = c.off ? "▶ Pornește" : "⏹ Oprește"; sb.title = "Sunetul acestui post se reglează din playerul lui. Oprește îl închide de tot.";
+    if (c.off){ f.remove(); v.insertAdjacentHTML("beforeend", `<div class="empty">${esc(c.name)} e oprit.</div>`); }
+    if (crop){
+      t.querySelector(".mode").onclick = () => { chans[i].full = !chans[i].full; save(); render(i); };
+      t.querySelector(".up").onclick = () => { chans[i].dy = (chans[i].dy||0) + 25; save(); layoutPage(i); };
+      t.querySelector(".dn").onclick = () => { chans[i].dy = (chans[i].dy||0) - 25; save(); layoutPage(i); };
+    } else {
+      t.querySelector(".zo").onclick = () => { chans[i].zoom = Math.max(0.3, (chans[i].zoom||0.55) - 0.05); save(); layoutPage(i); };
+      t.querySelector(".zi").onclick = () => { chans[i].zoom = Math.min(1, (chans[i].zoom||0.55) + 0.05); save(); layoutPage(i); };
+    }
+    layoutPage(i); pageRO.observe(v);
   } else {
     v.innerHTML = `<div class="empty"><div>Nicio sursă video setată pentru ${esc(c.name)}.</div><div><button class="ed2">Setează sursa</button></div></div>`;
     v.querySelector(".ed2").onclick = () => t.classList.add("editing");
   }
   t.classList.toggle("audio", audioOn === i);
-  t.querySelector(".snd").onclick = () => setAudio(audioOn === i ? -1 : i);
+  t.querySelector(".snd").onclick = p.kind === "page" ? () => { chans[i].off = !chans[i].off; save(); render(i); } : () => setAudio(audioOn === i ? -1 : i);
   t.querySelector(".big1").onclick = () => toggleBig(i);
   t.querySelector(".ed").onclick = () => t.classList.add("editing");
   t.querySelector(".cancel").onclick = () => t.classList.remove("editing");
@@ -178,11 +190,23 @@ function render(i){
   };
 }
 
-function applyZoom(i){
-  const f = document.querySelector("#t"+i+" iframe.pg"); if (!f) return;
-  const z = chans[i].zoom || 0.55, pct = (100/z).toFixed(2) + "%";
-  f.style.width = pct; f.style.height = pct; f.style.transform = "scale(" + z + ")";
+function layoutPage(i){
+  const t = document.getElementById("t"+i); if (!t) return;
+  const f = t.querySelector("iframe.pg"), v = t.querySelector(".view"); if (!f) return;
+  const c = chans[i], crop = c.crop || DEFAULTS[i].crop;
+  const W = v.clientWidth, H = v.clientHeight; if (!W || !H) return;
+  if (crop && !c.full){
+    const s = Math.min(W / crop.w, H / crop.h);
+    f.style.width = crop.vw + "px"; f.style.height = (crop.y + crop.h + 600) + "px";
+    const left = (W - crop.w * s) / 2 - crop.x * s;
+    const top = (H - crop.h * s) / 2 - (crop.y - (c.dy||0)) * s;
+    f.style.transform = "translate(" + left + "px," + top + "px) scale(" + s + ")";
+  } else {
+    const z = crop ? Math.min(1, W / crop.vw) : (c.zoom || 0.55), pct = (100/z).toFixed(2) + "%";
+    f.style.width = pct; f.style.height = pct; f.style.transform = "scale(" + z + ")";
+  }
 }
+const pageRO = new ResizeObserver(() => { for (let k = 0; k < 4; k++) layoutPage(k); });
 
 function yt(f, func){ try { f.contentWindow.postMessage(JSON.stringify({event:"command", func, args:[]}), "*") } catch(e) {} }
 
@@ -191,7 +215,7 @@ function setAudio(i){
   for (let k = 0; k < 4; k++){
     const t = document.getElementById("t"+k);
     t.classList.toggle("audio", k === i);
-    t.querySelector(".snd").textContent = k === i ? "🔊 Sunet" : "🔇 Mut";
+    if (!t.querySelector("iframe.pg") && !t.querySelector(".mode,.zo")) t.querySelector(".snd").textContent = k === i ? "🔊 Sunet" : "🔇 Mut";
     const f = t.querySelector("iframe"), vid = t.querySelector("video");
     if (f) yt(f, k === i ? "unMute" : "mute");
     if (vid){ vid.muted = k !== i; if (k === i) vid.play().catch(()=>{}); }

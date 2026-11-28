@@ -50,6 +50,7 @@ body.one .tile:not(.big){display:none}
   <h1>Știri live</h1>
   <small>Tastele 1–3 = sunet pe caseta respectivă · M = tot pe mut · F = ecran complet</small>
   <span class="sp"></span>
+  <button id="digi" title="Pe tabletă deschide aplicația Digi24; pe laptop, live-ul Digi24 într-o fereastră separată">📺 Digi24</button>
   <button id="muteAll">Tot pe mut</button>
   <button id="full">Ecran complet</button>
 </header>
@@ -245,6 +246,16 @@ function toggleBig(i){
 for (let i = 0; i < chans.length; i++) render(i);
 
 document.getElementById("muteAll").onclick = () => setAudio(-1);
+document.getElementById("digi").onclick = () => {
+  if (/Android/i.test(navigator.userAgent)){
+    location.href = "intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=ro.rcsrds.digi24;S.browser_fallback_url=" + encodeURIComponent("https://www.digi24.ro/live/digi24") + ";end";
+    return;
+  }
+  const w = Math.round(Math.min(720, screen.availWidth * 0.4)), h = Math.round(w * 9 / 16 + 140);
+  const x = (screen.availLeft || 0) + screen.availWidth - w, y = (screen.availTop || 0) + screen.availHeight - h;
+  const win = window.open("https://www.digi24.ro/live/digi24", "digi24live", `popup=yes,width=${w},height=${h},left=${x},top=${y}`);
+  if (win) win.focus();
+};
 const goFull = () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(()=>{}) };
 document.getElementById("full").onclick = goFull;
 document.addEventListener("keydown", e => {

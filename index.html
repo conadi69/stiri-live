@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>Știri live – 4 posturi</title>
+<title>Știri live – 6 posturi</title>
 <style>
 :root{--bg:#0b0d10;--panel:#14171c;--line:#252a31;--ink:#e9edf1;--dim:#8b95a1;--on:#e2312d}
 *{box-sizing:border-box;min-width:0}
@@ -63,10 +63,10 @@ const DEFAULTS = [
   {name:"Realitatea Plus",src:"UCxNXnik80Rei9pc4gi7f_SQ", site:"https://www.realitatea.net/live"},
   {name:"România TV",     src:"UC5Bb0itu0pB46xykW32ck0g", site:"https://www.youtube.com/@RomaniaTVOFICIAL/live"},
   {name:"Gândul",         src:"uploads:UCQDHc1PDTAxM-8ca9ssR0bQ", site:"https://www.youtube.com/@ganduloficial"},
-  {name:"Prima News",     src:"uploads:UCKjvqO6SaQdjGaqcnT7zDew", site:"https://primanews.ro/live"},
+  {name:"Fox News",       src:"uploads:UCXIJgqnII2ZOINSWNOGFThA", site:"https://www.youtube.com/@FoxNews/streams"},
   {name:"Recorder",       src:"uploads:UChDQ6nYN6XyRU-8IEgbym1g", site:"https://recorder.ro/"}
 ];
-const KEY = "stiri4-v9";
+const KEY = "stiri4-v10";
 let chans;
 try { chans = JSON.parse(localStorage.getItem(KEY)) || null } catch(e) { chans = null }
 if (!Array.isArray(chans) || chans.length !== DEFAULTS.length) chans = DEFAULTS.map(c => ({...c}));
@@ -116,7 +116,7 @@ function render(i){
     <div class="bar">
       <span class="n">${i+1}</span><b>${esc(c.name)}</b>
       <button class="snd" title="Sunet doar pe această casetă">${audioOn===i?"🔊 Sunet":"🔇 Mut"}</button>
-      <button class="big1" title="Mărește / revino la 4 casete">⤢</button>
+      <button class="big1" title="Mărește / revino la toate casetele">⤢</button>
       <button class="ed">Sursă</button>
       ${c.site ? `<a class="btn" href="${esc(c.site)}" target="_blank" rel="noopener">Site oficial</a>` : ""}
     </div>

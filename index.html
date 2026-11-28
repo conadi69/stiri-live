@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>Știri live – 6 posturi</title>
+<title>Știri live</title>
 <style>
 :root{--bg:#0b0d10;--panel:#14171c;--line:#252a31;--ink:#e9edf1;--dim:#8b95a1;--on:#e2312d}
 *{box-sizing:border-box;min-width:0}
@@ -14,15 +14,16 @@ header{display:flex;align-items:center;gap:12px;padding:6px 12px;border-bottom:1
 header h1{font-size:15px;margin:0;font-weight:600}
 header .sp{flex:1}
 header small{color:var(--dim)}
-.grid{flex:1;display:grid;grid-template-columns:1fr 1fr 1fr;grid-template-rows:minmax(0,1fr) minmax(0,1fr);gap:4px;padding:4px}
-#t0{grid-area:1/1}#t1{grid-area:1/2}#t2{grid-area:1/3}#t3{grid-area:2/1}#t4{grid-area:2/2}#t5{grid-area:2/3}
+.grid{flex:1;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:minmax(0,1fr) minmax(0,1fr);gap:4px;padding:4px}
+#t0{grid-area:1/1/2/3}#t1{grid-area:1/3/2/5}#t2{grid-area:1/5/2/7}#t3{grid-area:2/1/3/4}#t4{grid-area:2/4/3/7}
+@media(max-aspect-ratio:1/1) and (min-width:561px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr))}#t0{grid-area:1/1}#t1{grid-area:1/2}#t2{grid-area:2/1}#t3{grid-area:2/2}#t4{grid-area:3/1/4/3}.bar a.btn{display:none}}
 body.one .tile.big{grid-area:1/1/-1/-1}
 .view .pg{position:absolute;top:0;left:0;border:0;transform-origin:0 0;background:#fff}
 .zm{min-width:34px}
 a.btn.golive{display:inline-block;font-size:18px;padding:16px 26px;background:#1f6feb;border-color:#1f6feb;color:#fff;border-radius:10px}
 .tile{position:relative;background:#000;border:2px solid var(--line);border-radius:6px;overflow:hidden;display:flex;flex-direction:column}
 .tile.audio{border-color:var(--on)}
-.bar{display:flex;align-items:center;gap:6px;padding:4px 6px;background:var(--panel)}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:4px 6px;background:var(--panel)}
 .bar b{flex:1;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bar .n{color:var(--dim);font-size:12px}
 button,a.btn{background:#20252c;color:var(--ink);border:1px solid #2e353e;border-radius:5px;padding:4px 9px;font:inherit;font-size:12px;cursor:pointer;text-decoration:none;white-space:nowrap}
@@ -47,7 +48,7 @@ body.one .tile:not(.big){display:none}
 <body>
 <header>
   <h1>Știri live</h1>
-  <small>Tastele 1–6 = sunet pe caseta respectivă · M = tot pe mut · F = ecran complet</small>
+  <small>Tastele 1–5 = sunet pe caseta respectivă · M = tot pe mut · F = ecran complet</small>
   <span class="sp"></span>
   <button id="muteAll">Tot pe mut</button>
   <button id="full">Ecran complet</button>
@@ -63,10 +64,9 @@ const DEFAULTS = [
   {name:"Realitatea Plus",src:"UCxNXnik80Rei9pc4gi7f_SQ", site:"https://www.realitatea.net/live"},
   {name:"România TV",     src:"UC5Bb0itu0pB46xykW32ck0g", site:"https://www.youtube.com/@RomaniaTVOFICIAL/live"},
   {name:"Gândul",         src:"uploads:UCQDHc1PDTAxM-8ca9ssR0bQ", site:"https://www.youtube.com/@ganduloficial"},
-  {name:"Fox News",       src:"uploads:UCXIJgqnII2ZOINSWNOGFThA", site:"https://www.youtube.com/@FoxNews/streams"},
   {name:"Recorder",       src:"uploads:UChDQ6nYN6XyRU-8IEgbym1g", site:"https://recorder.ro/"}
 ];
-const KEY = "stiri4-v10";
+const KEY = "stiri4-v11";
 let chans;
 try { chans = JSON.parse(localStorage.getItem(KEY)) || null } catch(e) { chans = null }
 if (!Array.isArray(chans) || chans.length !== DEFAULTS.length) chans = DEFAULTS.map(c => ({...c}));
@@ -161,14 +161,15 @@ function render(i){
       <a class="btn golive" style="background:#2a313a;border-color:#2a313a" href="${esc(p.url)}" target="_blank" rel="noopener">▶ Site-ul ${esc(c.name)}</a></div>
       <div style="font-size:12px">Poți pune aplicația Digi24 lângă aceasta, cu ecranul împărțit al tabletei.</div></div>`;
   } else if (p.kind === "page"){
-    const f = document.createElement("iframe"); f.src = p.url; f.allow = "autoplay; fullscreen; encrypted-media"; f.className = "pg";
+    const f = document.createElement("iframe"); f.src = p.url; f.allow = (audioOn === i ? "autoplay; " : "") + "fullscreen; encrypted-media"; f.className = "pg";
     v.appendChild(f);
     const crop = c.crop || DEFAULTS[i].crop;
     const ctl = crop
       ? `<button class="zm mode" title="Comută între doar player și pagina întreagă">${c.full ? "Doar playerul" : "Pagina întreagă"}</button><button class="zm up" title="Mută imaginea în sus">▲</button><button class="zm dn" title="Mută imaginea în jos">▼</button>`
       : `<button class="zm zo" title="Micșorează pagina">−</button><button class="zm zi" title="Mărește pagina">+</button>`;
     t.querySelector(".bar b").insertAdjacentHTML("afterend", ctl);
-    const sb = t.querySelector(".snd"); sb.textContent = c.off ? "▶ Pornește" : "⏹ Oprește"; sb.title = "Sunetul acestui post se reglează din playerul lui. Oprește îl închide de tot.";
+    t.querySelector(".snd").insertAdjacentHTML("afterend", `<button class="stop" title="Închide / pornește postul">${c.off ? "▶" : "⏹"}</button>`);
+    t.querySelector(".stop").onclick = () => { chans[i].off = !chans[i].off; save(); render(i); };
     if (c.off){ f.remove(); v.insertAdjacentHTML("beforeend", `<div class="empty">${esc(c.name)} e oprit.</div>`); }
     if (crop){
       t.querySelector(".mode").onclick = () => { chans[i].full = !chans[i].full; save(); render(i); };
@@ -184,7 +185,7 @@ function render(i){
     v.querySelector(".ed2").onclick = () => t.classList.add("editing");
   }
   t.classList.toggle("audio", audioOn === i);
-  t.querySelector(".snd").onclick = p.kind === "page" ? () => { chans[i].off = !chans[i].off; save(); render(i); } : () => setAudio(audioOn === i ? -1 : i);
+  t.querySelector(".snd").onclick = () => setAudio(audioOn === i ? -1 : i);
   t.querySelector(".big1").onclick = () => toggleBig(i);
   t.querySelector(".ed").onclick = () => t.classList.add("editing");
   t.querySelector(".cancel").onclick = () => t.classList.remove("editing");
@@ -218,11 +219,13 @@ const pageRO = new ResizeObserver(() => { for (let k = 0; k < chans.length; k++)
 function yt(f, func){ try { f.contentWindow.postMessage(JSON.stringify({event:"command", func, args:[]}), "*") } catch(e) {} }
 
 function setAudio(i){
+  const prev = audioOn;
   audioOn = i;
   for (let k = 0; k < chans.length; k++){
     const t = document.getElementById("t"+k);
     t.classList.toggle("audio", k === i);
-    if (!t.querySelector("iframe.pg") && !t.querySelector(".mode,.zo")) t.querySelector(".snd").textContent = k === i ? "🔊 Sunet" : "🔇 Mut";
+    t.querySelector(".snd").textContent = k === i ? "🔊 Sunet" : "🔇 Mut";
+    if (parse(chans[k].src).kind === "page"){ if ((k === prev) !== (k === i)) render(k); continue; }
     const f = t.querySelector("iframe"), vid = t.querySelector("video");
     if (f) yt(f, k === i ? "unMute" : "mute");
     if (vid){ vid.muted = k !== i; if (k === i) vid.play().catch(()=>{}); }
@@ -244,7 +247,7 @@ const goFull = () => { (document.fullscreenElement ? document.exitFullscreen() :
 document.getElementById("full").onclick = goFull;
 document.addEventListener("keydown", e => {
   if (e.target.tagName === "INPUT") return;
-  if (e.key >= "1" && e.key <= "6") setAudio(+e.key - 1);
+  if (e.key >= "1" && e.key <= "5") setAudio(+e.key - 1);
   else if (e.key.toLowerCase() === "m") setAudio(-1);
   else if (e.key.toLowerCase() === "f") goFull();
   else if (e.key === "Escape" && document.body.classList.contains("one")) toggleBig([...document.querySelectorAll(".tile")].findIndex(x => x.classList.contains("big")));

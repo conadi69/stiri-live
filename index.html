@@ -64,7 +64,7 @@ const DEFAULTS = [
   {name:"Realitatea Plus",src:"UCxNXnik80Rei9pc4gi7f_SQ", site:"https://www.realitatea.net/live"},
   {name:"România TV",     src:"UC5Bb0itu0pB46xykW32ck0g", site:"https://www.youtube.com/@RomaniaTVOFICIAL/live"}
 ];
-const KEY = "stiri4-v12";
+const KEY = "stiri4-v13";
 let chans;
 try { chans = JSON.parse(localStorage.getItem(KEY)) || null } catch(e) { chans = null }
 if (!Array.isArray(chans) || chans.length !== DEFAULTS.length) chans = DEFAULTS.map(c => ({...c}));
@@ -163,7 +163,7 @@ function render(i){
     v.appendChild(f);
     const crop = c.crop || DEFAULTS[i].crop;
     const ctl = crop
-      ? `<button class="zm mode" title="Comută între doar player și pagina întreagă">${c.full ? "Doar playerul" : "Pagina întreagă"}</button><button class="zm up" title="Mută imaginea în sus">▲</button><button class="zm dn" title="Mută imaginea în jos">▼</button>`
+      ? `<button class="zm mode" title="Comută între doar player și pagina întreagă">${c.full ? "Doar playerul" : "Pagina întreagă"}</button><button class="zm up" title="Mută imaginea în sus">▲</button><button class="zm dn" title="Mută imaginea în jos">▼</button><button class="zm zo" title="Micșorează">−</button><button class="zm zi" title="Mărește (zoom)">+</button>`
       : `<button class="zm zo" title="Micșorează pagina">−</button><button class="zm zi" title="Mărește pagina">+</button>`;
     t.querySelector(".bar b").insertAdjacentHTML("afterend", ctl);
     t.querySelector(".snd").style.display = "none";
@@ -174,6 +174,9 @@ function render(i){
       t.querySelector(".mode").onclick = () => { chans[i].full = !chans[i].full; save(); render(i); };
       t.querySelector(".up").onclick = () => { chans[i].dy = (chans[i].dy||0) + 25; save(); layoutPage(i); };
       t.querySelector(".dn").onclick = () => { chans[i].dy = (chans[i].dy||0) - 25; save(); layoutPage(i); };
+      const zk = c.full ? "pz" : "cz";
+      t.querySelector(".zo").onclick = () => { chans[i][zk] = Math.max(0.6, +((chans[i][zk]||1) - 0.15).toFixed(2)); save(); layoutPage(i); };
+      t.querySelector(".zi").onclick = () => { chans[i][zk] = Math.min(3, +((chans[i][zk]||1) + 0.15).toFixed(2)); save(); layoutPage(i); };
     } else {
       t.querySelector(".zo").onclick = () => { chans[i].zoom = Math.max(0.3, (chans[i].zoom||0.55) - 0.05); save(); layoutPage(i); };
       t.querySelector(".zi").onclick = () => { chans[i].zoom = Math.min(1, (chans[i].zoom||0.55) + 0.05); save(); layoutPage(i); };
@@ -203,13 +206,13 @@ function layoutPage(i){
   const c = chans[i], crop = c.crop || DEFAULTS[i].crop;
   const W = v.clientWidth, H = v.clientHeight; if (!W || !H) return;
   if (crop && !c.full){
-    const s = Math.min(W / crop.w, H / crop.h);
+    const s = Math.min(W / crop.w, H / crop.h) * (c.cz || 1);
     f.style.width = crop.vw + "px"; f.style.height = (crop.y + crop.h + 600) + "px";
     const left = (W - crop.w * s) / 2 - crop.x * s;
     const top = (H - crop.h * s) / 2 - (crop.y - (c.dy||0)) * s;
     f.style.transform = "translate(" + left + "px," + top + "px) scale(" + s + ")";
   } else {
-    const z = crop ? Math.min(1, W / crop.vw) : (c.zoom || 0.55), pct = (100/z).toFixed(2) + "%";
+    const z = crop ? Math.min(1, W / crop.vw) * (c.pz || 1) : (c.zoom || 0.55), pct = (100/z).toFixed(2) + "%";
     f.style.width = pct; f.style.height = pct; f.style.transform = "scale(" + z + ")";
   }
 }

@@ -57,7 +57,7 @@ body.one .tile:not(.big){display:none}
 const CHANNELS = [
   {name:"Gândul · Tucă / Cristache", id:"UCQDHc1PDTAxM-8ca9ssR0bQ", url:"https://www.youtube.com/@ganduloficial/streams"},
   {name:"Starea Nației · Pătraru",    id:"UCtK5Oe8sHjp6WPcwWuHUVpQ", url:"https://www.youtube.com/@StareaNatiei/streams"},
-  {name:"Recorder",                   id:"UChDQ6nYN6XyRU-8IEgbym1g", url:"https://www.youtube.com/@RecorderRomania/streams"},
+  {name:"Dezacorduri de pace · Dana Chera", id:"UChdrIsYOHZXgEyCLaOHc2Ew", match:/dezacorduri/i, list:"PLxO8-C91Lp92Oe7OnC48dRohr0HKAcYE4", url:"https://www.youtube.com/playlist?list=PLxO8-C91Lp92Oe7OnC48dRohr0HKAcYE4"},
   {name:"Piața Victoriei · Europa FM",id:"UCKGwDJhaGCd6nP2U5WTh5vg", url:"https://www.youtube.com/@EuropaFMRomania/streams"},
   {name:"Adevărul LIVE",              id:"UCW24SapGuA3lMcN90cK9CMQ", url:"https://www.youtube.com/@AdevarulLive/streams"},
   {name:"Friendly Fire · Guran & Petreanu", id:"UC6fUlqNq4bD2OvlrtXn05Nw", url:"https://www.youtube.com/@FriendlyFireCuMoiseSiVlad/streams"}
@@ -95,19 +95,19 @@ function show(i, mode){
     onStateChange: e => { if (e.data === 0 && st.mode === "live") check(i); }
   }};
   if (mode === "live"){ opts.videoId = "live_stream"; vars.channel = c.id; }
-  else { vars.listType = "playlist"; vars.list = "UU" + c.id.slice(2); }
+  else { vars.listType = "playlist"; vars.list = c.list || ("UU" + c.id.slice(2)); }
   st.player = new YT.Player(v.firstChild, opts);
 }
 
 // Verifică într-un player ascuns dacă un canal are live acum
-function probe(id){
+function probe(id, match){
   return new Promise(res => {
     const box = document.createElement("div"); document.getElementById("probes").appendChild(box);
     let done = false, p;
     const finish = live => { if (done) return; done = true; try { p.destroy(); } catch(e){} box.remove(); res(live); };
     p = new YT.Player(box, {width:200, height:120, videoId:"live_stream", playerVars:{channel:id, mute:1, autoplay:0},
       events:{
-        onReady: e => { const d = e.target.getVideoData() || {}; finish(!!d.video_id && d.video_id !== "live_stream" && !d.errorCode); },
+        onReady: e => { const d = e.target.getVideoData() || {}; finish(!!d.video_id && d.video_id !== "live_stream" && !d.errorCode && (!match || match.test(d.title || ""))); },
         onError: () => finish(false)
       }});
     setTimeout(() => finish(false), 15000);
@@ -115,7 +115,7 @@ function probe(id){
 }
 
 async function check(i){
-  const live = await probe(CHANNELS[i].id);
+  const live = await probe(CHANNELS[i].id, CHANNELS[i].match);
   show(i, live ? "live" : "rec");
   return live;
 }

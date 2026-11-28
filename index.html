@@ -14,8 +14,8 @@ header{display:flex;align-items:center;gap:12px;padding:6px 12px;border-bottom:1
 header h1{font-size:15px;margin:0;font-weight:600}
 header .sp{flex:1}
 header small{color:var(--dim)}
-.grid{flex:1;display:grid;grid-template-columns:1fr 1fr 1fr;grid-template-rows:minmax(0,1.9fr) minmax(0,1fr);gap:4px;padding:4px}
-#t0{grid-area:1/1/2/4}#t1{grid-area:2/1}#t2{grid-area:2/2}#t3{grid-area:2/3}
+.grid{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr) minmax(0,1fr);gap:4px;padding:4px}
+#t0{grid-area:1/1}#t1{grid-area:1/2}#t2{grid-area:2/1}#t3{grid-area:2/2}
 body.one .tile.big{grid-area:1/1/-1/-1}
 .view .pg{position:absolute;top:0;left:0;border:0;transform-origin:0 0;background:#fff}
 .zm{min-width:34px}
@@ -41,7 +41,7 @@ button:focus-visible,a.btn:focus-visible{outline:2px solid #6aa8ff;outline-offse
 body.one .grid{grid-template-columns:1fr;grid-template-rows:1fr}
 body.one .tile:not(.big){display:none}
 @media(pointer:coarse){button,a.btn{padding:9px 12px;font-size:14px;min-height:40px}.bar{padding:5px 6px}header small{display:none}.bar .ed,.bar a.btn{font-size:13px}}
-@media(max-width:560px){.grid{grid-template-columns:1fr;grid-template-rows:none;grid-auto-rows:minmax(240px,auto)}.tile{grid-area:auto!important;min-height:240px}#t0{min-height:420px}html,body{height:auto}.bar a.btn{display:none}}
+@media(max-width:560px){.grid{grid-template-columns:1fr;grid-template-rows:none;grid-auto-rows:minmax(240px,auto)}.tile{grid-area:auto!important;min-height:240px}html,body{height:auto}.bar a.btn{display:none}}
 </style>
 </head>
 <body>
@@ -62,9 +62,9 @@ const DEFAULTS = [
   {name:"Antena 3 CNN",   src:"https://www.antena3.ro/live", site:"https://www.antena3.ro/live", crop:{vw:1280,x:30,y:387,w:828,h:465}},
   {name:"Realitatea Plus",src:"UCxNXnik80Rei9pc4gi7f_SQ", site:"https://www.realitatea.net/live"},
   {name:"România TV",     src:"UC5Bb0itu0pB46xykW32ck0g", site:"https://www.youtube.com/@RomaniaTVOFICIAL/live"},
-  {name:"Digi 24",        src:"link:https://www.digi24.ro/live/digi24", site:"https://www.digi24.ro/live/digi24"}
+  {name:"Gândul",         src:"uploads:UCQDHc1PDTAxM-8ca9ssR0bQ", site:"https://www.youtube.com/@ganduloficial"}
 ];
-const KEY = "stiri4-v7";
+const KEY = "stiri4-v8";
 let chans;
 try { chans = JSON.parse(localStorage.getItem(KEY)) || null } catch(e) { chans = null }
 if (!Array.isArray(chans) || chans.length !== 4) chans = DEFAULTS.map(c => ({...c}));
@@ -78,6 +78,8 @@ function parse(src){
   src = (src||"").trim();
   if (!src) return {kind:"none"};
   if (/^link:/i.test(src)) return {kind:"link", url:src.slice(5).trim()};
+  let u = src.match(/^uploads:(UC[\w-]{22})$/i);
+  if (u) return {kind:"ytu", id:u[1]};
   if (/^UC[\w-]{22}$/.test(src)) return {kind:"ytc", id:src};
   let m = src.match(/youtube\.com\/channel\/(UC[\w-]{22})/);
   if (m) return {kind:"ytc", id:m[1]};
@@ -93,6 +95,7 @@ function parse(src){
 function ytUrl(p){
   const o = location.protocol.startsWith("http") ? "&origin=" + encodeURIComponent(location.origin) : "";
   const q = "autoplay=1&mute=1&playsinline=1&enablejsapi=1&rel=0" + o;
+  if (p.kind === "ytu") return "https://www.youtube.com/embed/videoseries?list=UU" + p.id.slice(2) + "&" + q;
   return p.kind === "ytc"
     ? "https://www.youtube.com/embed/live_stream?channel=" + p.id + "&" + q
     : "https://www.youtube.com/embed/" + p.id + "?" + q;
@@ -126,7 +129,7 @@ function render(i){
       </div>
     </div>`;
   const v = t.querySelector(".view");
-  if (p.kind === "ytc" || p.kind === "ytv"){
+  if (p.kind === "ytc" || p.kind === "ytv" || p.kind === "ytu"){
     const f = document.createElement("iframe");
     f.src = ytUrl(p);
     f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
@@ -152,9 +155,9 @@ function render(i){
     }
   } else if (p.kind === "link"){
     v.innerHTML = `<div class="empty"><div style="font-size:15px;color:var(--ink)">${esc(c.name)} nu poate fi redat aici.<br>Live-ul pornește pe site-ul oficial.</div>
-      <div class="row" style="justify-content:center"><a class="btn golive" href="intent://#Intent;package=ro.rcsrds.digionline;S.browser_fallback_url=${encodeURIComponent(p.url)};end">📱 Aplicația Digi Online</a>
+      <div class="row" style="justify-content:center"><a class="btn golive" href="intent://#Intent;package=ro.rcsrds.digi24;S.browser_fallback_url=${encodeURIComponent(p.url)};end">📱 Aplicația Digi24</a>
       <a class="btn golive" style="background:#2a313a;border-color:#2a313a" href="${esc(p.url)}" target="_blank" rel="noopener">▶ Site-ul ${esc(c.name)}</a></div>
-      <div style="font-size:12px">În aplicație poți porni „imagine în imagine”, ca Digi 24 să plutească peste casete.</div></div>`;
+      <div style="font-size:12px">Poți pune aplicația Digi24 lângă aceasta, cu ecranul împărțit al tabletei.</div></div>`;
   } else if (p.kind === "page"){
     const f = document.createElement("iframe"); f.src = p.url; f.allow = "autoplay; fullscreen; encrypted-media"; f.className = "pg";
     v.appendChild(f);
